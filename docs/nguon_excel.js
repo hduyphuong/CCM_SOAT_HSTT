@@ -52,7 +52,7 @@
 
   // ── workbook BCTC → DL (đúng cấu trúc /du-lieu của engine) ──
   function dung(wb, ten_file, mod) {
-    const chuan = n => String(n).replace(/^[A-Z]{0,2}\d{0,2}\.\s*/i, "").trim().toLowerCase();   // "B1. BCTC" ≡ "A. BCTC", "B3.Data-Thanh toán" ≡ "Data-Thanh toán"
+    const chuan = n => String(n).replace(/^[A-Z]{0,2}\d*(\.\d+)*\.\s*/i, "").trim().toLowerCase();   // "B1. BCTC" ≡ "A. BCTC", "B3.Data-Thanh toán" ≡ "Data-Thanh toán"
     const S = n => { const k = wb.SheetNames.find(x => x === n) || wb.SheetNames.find(x => chuan(x) === chuan(n)), w = k && wb.Sheets[k]; if (!w) throw new Error(`File thiếu sheet "${n}" — dùng file BCTC bản v4 trở lên (có HD_DoiTac, TT_CDT, R_NS, DongTien, Kiem_Tra).`); return w };
     const In = S("BC_TongQuan_In"), NS = S("R_NS"), HD = S("HD_DoiTac"), TC = S("TT_CDT"), DT = S("DongTien"), KT = S("Kiem_Tra"), AB = S("A. BCTC"), DA = S("Data"), TT = S("Data-Thanh toán");
     const v = (ws, a) => ws[a] ? ws[a].v : undefined;
@@ -84,6 +84,17 @@
         ma_goi: tx(x.ns), gia_tri: so(x.gt), ns_pb: 0, thuc_hien: so(x.th), pct: soN(x.pct), tu_con: so(x.tucon), giu_lai: 0, khau_tru: 0, tt_lk: so(x.ttlk),
         con_lai: so(x.conlai), con_no: so(x.conno), trang_thai: tx(x.trang), canh_bao: tx(x.cb), ho_so_thieu: tx(x.thieu), den_han: {}, phu_luc: 0, dong: [], dot_cuoi: 0, ma_ns: tx(x.ns)};
     }
+    // Dòng hợp đồng theo khối lượng: đối tác ← B5.1.HD_ChiTiet; CĐT ← B2.Theo doi NS (KL HĐ, đơn giá, KL lũy kế IPC)
+    const tim = n => { const k = wb.SheetNames.find(x => chuan(x) === chuan(n)); return k && wb.Sheets[k] };
+    const HC = tim("HD_ChiTiet");
+    if (HC) for (const x of bang(HC, 6, {ma: "A", cv: "B", nd: "E", dvt: "F", kl: "G", dg: "H", lk: "J"}, "ma")) {
+      const h = hd[tx(x.ma)]; if (!h || !tx(x.cv)) continue;
+      h.dong.push({stt: tx(x.cv), noi_dung: tx(x.nd), dvt: tx(x.dvt), kl_hd: soN(x.kl), don_gia: soN(x.dg), ngoai: false, kl_lk: so(x.lk)});
+    }
+    const TN = tim("Theo doi NS"), cdt0 = Object.values(hd).find(h => h.ben === "CĐT");
+    if (TN && cdt0) { const R = XLSX.utils.decode_range(TN["!ref"]).e.r + 1;
+      for (let r = 14; r <= R; r++) { const kl = soN(v(TN, "M" + r)); if (!kl || !tx(v(TN, "I" + r))) continue;
+        cdt0.dong.push({stt: tx(v(TN, "I" + r)), noi_dung: tx(v(TN, "J" + r)), dvt: tx(v(TN, "K" + r)), kl_hd: kl, don_gia: soN(v(TN, "Q" + r)), ngoai: false, kl_lk: so(v(TN, "AU" + r))}) } }
     if (cvr["16"]) { const c = Object.values(hd).find(h => h.ben === "CĐT"); if (c) c.giu_lai = cvr["16"].gia_tri }
     // Bill — đối tác: gom Data-Thanh toán theo (Mã HĐ cột Y, lần TT); dòng chưa gắn HĐ ⇒ HĐ tạm theo đối tác
     const bill = {};

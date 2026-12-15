@@ -259,7 +259,7 @@ table.bctc tr.l1 td{background:#f5f3fa!important}table.bctc tr.tong td{backgroun
 <body>
 <div class="lay">
 <aside class="sb">
-  <div class="sb-brand"><img class="logo av" src="avatar.jpg?v=202612160034" alt="Phương"><div><b>PHUONG - CCM</b><span>Cost &amp; Contract Management</span></div></div>
+  <div class="sb-brand"><img class="logo av" src="avatar.jpg?v=202612160045" alt="Phương"><div><b>PHUONG - CCM</b><span>Cost &amp; Contract Management</span></div></div>
   <nav><div class="grp">Báo cáo</div><button class="on" data-t="bc" data-ti="Tổng quan dự án" data-su="Bức tranh tài chính tại ngày chốt số liệu — đọc từ file khung Excel"><span class="nn">1</span>Tổng quan</button><button class="" data-t="hd" data-ti="Hợp đồng" data-su="Doanh thu (CĐT) và chi phí (đội, thầu phụ, nhà cung cấp)"><span class="nn">2</span>Hợp đồng</button><button class="" data-t="bill" data-ti="Bill thanh toán theo kỳ" data-su="Các đợt thanh toán của từng hợp đồng"><span class="nn">3</span>Bill thanh toán</button><button class="" data-t="bctc" data-ti="Báo cáo tài chính" data-su="Doanh thu · chi phí theo mã ngân sách · lợi nhuận"><span class="nn">4</span>BC Tài chính</button><button class="" data-t="dt" data-ti="Đối tác" data-su="Chủ đầu tư, đội thi công, thầu phụ, nhà cung cấp và giao dịch theo hợp đồng"><span class="nn">5</span>Đối tác</button><div class="grp">Nghiệp vụ</div><button class="" data-t="nap" data-ti="Nạp &amp; duyệt hồ sơ thanh toán" data-su="Kéo thả HSTT — engine tự phân loại, kiểm 4 lớp; anh duyệt rồi mới ghi sổ"><span class="nn">6</span>Nạp &amp; duyệt</button><button class="" data-t="hs" data-ti="Hồ sơ đã nạp" data-su="Lịch sử hồ sơ của dự án — bấm một dòng để xem chi tiết và duyệt tiếp"><span class="nn">7</span>Hồ sơ đã nạp</button><button class="" data-t="nen" data-ti="Hồ sơ nền" data-su="BoQ, ngân sách, gói thầu, báo giá, hợp đồng, quyết toán — Excel/PDF, tự xếp đúng folder"><span class="nn">8</span>Hồ sơ nền</button><button class="" data-t="sogia" data-ti="So giá — chọn đơn vị thi công / nhà cung cấp" data-su="Báo giá ứng viên ↔ ngân sách ↔ BoQ CĐT ↔ giá đã ký — chọn đơn vị, lưu kết quả (không ghi khung)"><span class="nn">9</span>So giá</button></nav>
   <div class="eng"><div id="xl-src"></div><span class="pill"><i class="dot" id="dot"></i><span id="st">chưa nối engine</span></span><input id="eng" title="Địa chỉ engine trên máy anh"></div>
 </aside>
@@ -512,9 +512,9 @@ async function hoSo() {
 $("#da").onchange = () => { DL = null; const t = document.querySelector("nav button.on").dataset.t; if (TAB_DAU_RA[t]) TAB_DAU_RA[t](); if (t === "sogia") { SG.kq = null; SG.phien = null; tabSoGia() } };
 ping();
 </script>
-<script src="bao_cao.js?v=202612160034"></script>
-<script src="nen.js?v=202612160034"></script>
-<script src="hd_ns.js?v=202612160034"></script>
-<script src="nguon_excel.js?v=202612160034"></script>
+<script src="bao_cao.js?v=202612160045"></script>
+<script src="nen.js?v=202612160045"></script>
+<script src="hd_ns.js?v=202612160045"></script>
+<script src="nguon_excel.js?v=202612160045"></script>
 </body>
 </html>

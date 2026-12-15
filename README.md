@@ -62,7 +62,9 @@ Sheet trang đọc và tab dùng sheet đó:
 | BC_TongQuan_In | Các chỉ số CVR (thay R1_CVR) |
 | R_NS | Ngân sách theo mã NS (thay R2) — tự dò mã NS ở A. BCTC |
 | HD_DoiTac | Danh mục hợp đồng — **anh nhập** |
-| TT_CDT | Thanh toán với CĐT theo đợt — **anh nhập** |
+| HD_ChiTiet (B5.1) | Dòng HĐ theo khối lượng × đơn giá — **anh nhập**; KL lũy kế tự cộng từ Data-Thanh toán |
+| TT_CDT | Thanh toán với CĐT theo đợt — **anh nhập** khấu trừ; giá trị kỳ tự cộng từ B4.1 |
+| TT_CDT_ChiTiet (B4.1) | KL nghiệm thu CĐT theo đợt × dòng BOQ — **anh nhập** |
 | Data-Thanh toán (cột Y Mã HĐ) | Bill đối tác |
 | DongTien | Dòng tiền (thay R5) — tháng tự sinh theo thời gian HĐ |
 | Kiem_Tra | Phép kiểm (thay 90_Check) |
