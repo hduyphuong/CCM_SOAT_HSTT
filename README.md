@@ -48,9 +48,10 @@ HSTT được duyệt và ghi sổ thành công ⇒ engine tự chép bản gố
 
 Cụm báo cáo **Tổng quan · Hợp đồng · Bill thanh toán · BC Tài chính · Đối tác** giữ nguyên. Ngoài engine, trang có thể lấy số trực tiếp từ file BCTC Excel (VĐ4: `CCM_VD4_BAO_CAO_TAI_CHINH.xlsx`). Tên sheet được phép có tiền tố như `B3.Data-Thanh toán` hay `B1. BCTC`.
 
-- Ở góc dưới menu trái, bấm **📂 File BCTC Excel** và chọn file một lần. Lần sau mở trang, trình duyệt dùng lại file đó; nếu trình duyệt hỏi quyền thì bấm **↻ Mở lại file**.
-- Cứ 5 giây, và mỗi khi quay lại tab, trang kiểm ngày sửa của file. Anh **Lưu (Ctrl+S) trong Excel** là các tab tự vẽ lại.
-- Đang dùng file thì số lấy từ file; bấm **✕** để quay về engine.
+- Ở góc dưới menu trái, bấm **＋ Thêm file BCTC Excel** để nạp file. Mỗi file là một dự án trong ô **DỰ ÁN**, nằm ở nhóm "📄 File Excel trên máy" cạnh các dự án của engine. Nhiều dự án thì nạp nhiều file.
+- Trình duyệt nhớ danh sách file. Lần sau mở trang, nếu trình duyệt hỏi quyền đọc file thì bấm **↻ Mở lại file**.
+- Dự án đang chọn được kiểm mỗi 5 giây và mỗi khi quay lại tab: anh **Lưu (Ctrl+S) trong Excel** là các tab tự vẽ lại.
+- Nút **✕** bỏ dự án khỏi danh sách; file trên máy không bị xoá. Các tab Nghiệp vụ vẫn cần dự án của engine.
 - File được đọc ngay trong trình duyệt (SheetJS), **không gửi lên mạng**. Trang chỉ đọc giá trị Excel đã tính.
 - Tự cập nhật cần **Chrome hoặc Edge**. Trình duyệt khác phải chọn lại file sau mỗi lần lưu.
 

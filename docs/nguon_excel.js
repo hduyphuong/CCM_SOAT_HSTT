@@ -9,7 +9,8 @@
 (function () {
   const XLSX_CDN = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
   const CHU_KY = 5000;
-  const X = {handle: null, mod: 0, ten: "", timer: null, dl: null, loi: null};
+  // ds: các dự án là file Excel đã nạp {key "xl:<id>", handle, ten (tên file), ten_da, dl, mod, loi}; cur = key đang chọn
+  const X = {ds: [], cur: null, timer: null};
   const coFSA = "showOpenFilePicker" in window;
   window.NGUON_EXCEL = X;
 
@@ -23,9 +24,9 @@
     const r = indexedDB.open("ccm_nguon_excel", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onerror = () => no(r.error);
     r.onsuccess = () => { try { const tx = r.result.transaction("kv", mode), x = fn(tx.objectStore("kv")); tx.oncomplete = () => ok(x && x.result); tx.onerror = () => no(tx.error) } catch (e) { no(e) } };
   });
-  const luuHandle = h => idb("readwrite", st => st.put(h, "file")).catch(() => {});
-  const layHandle = () => idb("readonly", st => st.get("file")).catch(() => null);
-  const xoaHandle = () => idb("readwrite", st => st.delete("file")).catch(() => {});
+  const luuDS = () => idb("readwrite", st => st.put(X.ds.map(f => ({key: f.key, handle: f.handle, ten: f.ten, ten_da: f.ten_da})), "ds")).catch(() => {});
+  const layDS = () => idb("readonly", st => st.get("ds")).catch(() => null);
+  const layCu = () => idb("readonly", st => st.get("file")).catch(() => null);         // bản trước: 1 file
 
   // ── tiện ích đọc ô ──
   const iso = n => typeof n === "number" ? new Date(Math.round((n - 25569) * 864e5)).toISOString().slice(0, 10) : (n ? String(n) : null);
@@ -163,69 +164,116 @@
   // ── nối vào cụm báo cáo: taiDL / chan / nhóm B.5 ──
   NHOM["B.5"] = "Chi phí gián tiếp Công ty";
   const taiDL_engine = taiDL, chan_engine = chan;
+  const fCur = () => X.ds.find(f => f.key === X.cur);
   taiDL = async function (force) {                                   // eslint-disable-line no-global-assign
-    if (X.handle && force) await kiem(true);
-    if (X.dl) { DL = X.dl; return DL }
-    if (X.loi) throw new Error(X.loi);
+    const k = $("#da").value;
+    if (k && k.startsWith("xl:")) {
+      if (X.cur !== k) { X.cur = k; nhoChon(k); await batDau() }
+      else if (force) await kiem(true);
+      const f = fCur();
+      if (f && f.dl) { DL = f.dl; return DL }
+      throw new Error(f && f.loi ? f.loi : "Chưa đọc được file — bấm “↻ Mở lại file” ở góc dưới menu trái để cho phép trình duyệt đọc file.");
+    }
+    if (X.cur) { X.cur = null; clearInterval(X.timer); X.timer = null; veUI() }
     try { return await taiDL_engine(force) }
-    catch (e) { throw new Error("Chưa có nguồn số liệu. Bấm “📂 File BCTC Excel” ở góc dưới menu trái để chọn file "
-      + "*_BAO_CAO_TAI_CHINH (bản v4 trở lên) — hoặc chạy engine trên máy (" + e.message + ").") }
+    catch (e) { throw new Error("Chưa có nguồn số liệu. Bấm “＋ Thêm file BCTC Excel” ở góc dưới menu trái — hoặc chạy engine trên máy (" + e.message + ").") }
   };
   chan = function (d) {                                              // eslint-disable-line no-global-assign
     if (!d || d._nguon !== "excel") return chan_engine(d);
-    return `<p class="note src">Nguồn: file Excel trên máy anh <b>${esc(d._file)}</b> (sheet BC_TongQuan_In · R_NS · HD_DoiTac · TT_CDT · DongTien · Kiem_Tra · Data-Thanh toán — chấp nhận tên có tiền tố như "B3.")
-      · cut-off ${dd(d.du_an.moc)} · file lưu lúc ${esc(d.cap_nhat)}. Trang chỉ đọc, không gửi file lên mạng — muốn sửa số thì sửa trong Excel rồi Lưu, trang tự cập nhật.
-      Nhãn R1/R2/R5/R7/90_Check trên trang tương ứng: BC_TongQuan_In / R_NS / DongTien / A. BCTC (phân bổ hạng mục) / Kiem_Tra.</p>`;
+    return `<p class="note src">Nguồn: file Excel trên máy anh <b>${esc(d._file)}</b> (sheet BC_TongQuan_In · R_NS · HD_DoiTac · TT_CDT · DongTien · Kiem_Tra · Data-Thanh toán — nhận cả tên có tiền tố như "B3.")
+      · cut-off ${dd(d.du_an.moc)} · file lưu lúc ${esc(d.cap_nhat)}. Trang chỉ đọc, không gửi file lên mạng — sửa số trong Excel rồi Lưu, trang tự cập nhật.
+      Nhãn R1/R2/R5/R7/90_Check trên trang tương ứng: BC_TongQuan_In / R_NS / DongTien / B1. BCTC (phân bổ hạng mục) / Kiem_Tra.</p>`;
   };
 
-  // ── chọn file, theo dõi thay đổi ──
+  // ── danh sách DỰ ÁN: dự án engine + dự án file Excel ──
+  let obs = null;
+  function veDuAn() {
+    const sel = $("#da"); if (!sel) return; if (obs) obs.disconnect();
+    const giu = (() => { try { return localStorage.getItem("da_chon") } catch { return null } })() || sel.value;
+    sel.querySelectorAll('[data-xl]').forEach(o => o.remove());
+    if (X.ds.length) {
+      const g = document.createElement("optgroup"); g.label = "📄 File Excel trên máy"; g.dataset.xl = "1";
+      X.ds.forEach(f => { const o = document.createElement("option"); o.value = f.key; o.textContent = f.ten_da || f.ten; g.appendChild(o) });
+      sel.appendChild(g);
+    }
+    if (giu && [...sel.options].some(o => o.value === giu)) sel.value = giu;
+    if (obs) obs.observe(sel, {childList: true});                    // tự sửa danh sách ⇒ không tự kích lại chính mình
+  }
+  function nhoChon(k) { try { localStorage.setItem("da_chon", k) } catch {} }
+  document.addEventListener("change", e => { if (e.target && e.target.id === "da") nhoChon(e.target.value) }, true);
+  obs = new MutationObserver(() => veDuAn()); obs.observe($("#da"), {childList: true});   // engine nạp lại danh sách ⇒ gắn lại nhóm File Excel
+
+  // ── đọc file, theo dõi thay đổi (chỉ file đang chọn) ──
   const tabDangMo = () => { const b = document.querySelector("nav button.on"); return b && b.dataset.t };
   function veLai() {
-    const t = tabDangMo(); veUI();
-    if (t && TAB_DAU_RA[t]) TAB_DAU_RA[t]().catch(e => $("#t-" + t).innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`);
+    const t = tabDangMo(); veUI(); veDuAn();
+    if (t && TAB_DAU_RA[t] && ($("#da").value || "").startsWith("xl:"))
+      TAB_DAU_RA[t]().catch(e => $("#t-" + t).innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`);
   }
-  async function docFile(f) {
-    try { await canXLSX(); X.dl = dung(XLSX.read(await f.arrayBuffer(), {type: "array"}), f.name, f.lastModified); X.loi = null }
-    catch (e) { X.dl = null; X.loi = e.message || String(e) }
-    X.ten = f.name; X.mod = f.lastModified; DL = X.dl; veLai();
+  async function docFile(f, file) {
+    try { await canXLSX(); f.dl = dung(XLSX.read(await file.arrayBuffer(), {type: "array"}), file.name, file.lastModified); f.loi = null; f.ten_da = f.dl.du_an.ten || f.ten_da }
+    catch (e) { f.dl = null; f.loi = e.message || String(e) }
+    f.mod = file.lastModified; luuDS();
+    if (f.key === X.cur) { DL = f.dl; veLai() } else veDuAn();
   }
   async function kiem(ep) {
-    if (!X.handle) return;
-    try { const f = await X.handle.getFile(); if (ep || f.lastModified !== X.mod) await docFile(f) } catch (e) { /* Excel đang ghi — thử lại chu kỳ sau */ }
+    const f = fCur(); if (!f || !f.handle) return;
+    try { const file = await f.handle.getFile(); if (ep || file.lastModified !== f.mod) await docFile(f, file) }
+    catch (e) { if (e.name === "NotAllowedError" || e.name === "SecurityError") { f.loi = null; f.can_quyen = true; veUI() } }   // khác: Excel đang ghi — thử lại sau
   }
-  function theoDoi() { clearInterval(X.timer); X.timer = setInterval(kiem, CHU_KY); X.mod = 0; return kiem() }
+  async function batDau() {
+    clearInterval(X.timer); X.timer = null; const f = fCur(); if (!f) return;
+    if (!f.handle) { veUI(); return }
+    let q = "prompt"; try { q = await f.handle.queryPermission({mode: "read"}) } catch {}
+    if (q !== "granted") { try { q = await f.handle.requestPermission({mode: "read"}) } catch {} }
+    if (q !== "granted") { f.can_quyen = true; veUI(); return }
+    f.can_quyen = false; f.mod = 0; X.timer = setInterval(kiem, CHU_KY); await kiem(true); veUI();
+  }
+  function them(handle, file) {
+    const ten = handle ? handle.name : file.name;
+    let f = X.ds.find(x => x.ten === ten);                                  // cùng tên file ⇒ thay file cũ (vd đổi bản)
+    if (!f) { f = {key: "xl:" + Date.now().toString(36), ten, ten_da: ten.replace(/\.xlsx?m?$/i, "")}; X.ds.push(f) }
+    f.handle = handle || null; f.dl = null; f.loi = null; X.cur = f.key; nhoChon(f.key); veDuAn(); $("#da").value = f.key;
+    return f;
+  }
   async function chon() {
     if (!coFSA) { $("#xl-inp").click(); return }
     try {
       const [h] = await window.showOpenFilePicker({types: [{description: "Excel", accept: {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx", ".xlsm"]}}]});
-      X.handle = h; luuHandle(h); await theoDoi();
-    } catch (e) { if (e.name !== "AbortError") { X.loi = e.message; veLai() } }
+      them(h); luuDS(); await batDau(); veLai();
+    } catch (e) { if (e.name !== "AbortError") alert(e.message) }
   }
-  function boChon() { clearInterval(X.timer); X.timer = null; X.handle = null; X.dl = null; X.loi = null; X.ten = ""; DL = null; xoaHandle(); veLai() }
+  function bo() {
+    const f = fCur(); if (!f || !confirm(`Bỏ "${f.ten_da || f.ten}" khỏi danh sách dự án? (file trên máy không bị xoá)`)) return;
+    clearInterval(X.timer); X.timer = null; X.ds = X.ds.filter(x => x !== f); X.cur = null; DL = null; luuDS(); veDuAn();
+    const sel = $("#da"); if (sel.options.length) { sel.value = sel.options[0].value; sel.dispatchEvent(new Event("change")) } else veLai();
+  }
   function veUI() {
-    const el = $("#xl-src"); if (!el) return;
-    const st = X.dl ? `<i class="dot on"></i>đọc file Excel${X.timer ? " · tự cập nhật" : ""}` : X.loi ? `<i class="dot"></i>file lỗi` : X.handle ? `<i class="dot"></i>cần cấp quyền đọc file` : `<i class="dot"></i>chưa chọn file Excel`;
-    el.innerHTML = `<span class="pill">${st}</span>${X.ten ? `<div class="xl-ten" title="${esc(X.ten)}">${esc(X.ten)}</div>` : ""}
-      <div class="xl-nut">${X.handle && !X.timer ? `<button data-x="quyen">↻ Mở lại file</button>` : ""}<button data-x="chon">📂 ${X.ten ? "Đổi file" : "File BCTC Excel"}</button>${X.ten ? `<button data-x="bo" title="Thôi dùng file, quay về engine">✕</button>` : ""}</div>
-      ${X.loi ? `<div class="xl-loi">${esc(X.loi)}</div>` : ""}<input type="file" id="xl-inp" accept=".xlsx,.xlsm" hidden>`;
+    const el = $("#xl-src"); if (!el) return; const f = fCur();
+    const st = !f ? `<i class="dot"></i>${X.ds.length} file Excel` : f.dl ? `<i class="dot on"></i>đọc file Excel${X.timer ? " · tự cập nhật" : ""}`
+      : f.loi ? `<i class="dot"></i>file lỗi` : `<i class="dot"></i>cần cấp quyền đọc file`;
+    el.innerHTML = `<span class="pill">${st}</span>${f ? `<div class="xl-ten" title="${esc(f.ten)}">${esc(f.ten)}</div>` : ""}
+      <div class="xl-nut">${f && (f.can_quyen || !X.timer) && f.handle ? `<button data-x="quyen">↻ Mở lại file</button>` : ""}<button data-x="chon">＋ Thêm file BCTC Excel</button>${f ? `<button data-x="bo" title="Bỏ dự án này khỏi danh sách">✕</button>` : ""}</div>
+      ${f && f.loi ? `<div class="xl-loi">${esc(f.loi)}</div>` : ""}<input type="file" id="xl-inp" accept=".xlsx,.xlsm" hidden>`;
     el.querySelector('[data-x="chon"]').onclick = chon;
-    const b = el.querySelector('[data-x="bo"]'); if (b) b.onclick = boChon;
-    const q = el.querySelector('[data-x="quyen"]'); if (q) q.onclick = async () => { try { if (await X.handle.requestPermission({mode: "read"}) === "granted") theoDoi() } catch (e) { X.loi = e.message; veUI() } };
-    $("#xl-inp").onchange = e => { const f = e.target.files[0]; if (f) { clearInterval(X.timer); X.timer = null; X.handle = null; docFile(f) } };
+    const b = el.querySelector('[data-x="bo"]'); if (b) b.onclick = bo;
+    const q = el.querySelector('[data-x="quyen"]'); if (q) q.onclick = async () => { await batDau(); veLai() };
+    $("#xl-inp").onchange = e => { const file = e.target.files[0]; if (!file) return; const f = them(null, file); clearInterval(X.timer); X.timer = null; docFile(f, file) };
   }
   const css = document.createElement("style");
   css.textContent = `#xl-src{width:100%;display:flex;flex-direction:column;gap:6px;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.14)}
     #xl-src .dot.on{background:#34d399}#xl-src .xl-ten{font-size:10.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    #xl-src .xl-nut{display:flex;gap:5px}#xl-src button{font:inherit;font-size:11.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);border-radius:7px;padding:6px 9px;cursor:pointer}
+    #xl-src .xl-nut{display:flex;gap:5px;flex-wrap:wrap}#xl-src button{font:inherit;font-size:11.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);border-radius:7px;padding:6px 9px;cursor:pointer}
     #xl-src button[data-x="chon"]{flex:1}#xl-src button:hover{background:rgba(255,255,255,.26)}#xl-src .xl-loi{font-size:10.5px;background:rgba(0,0,0,.25);border-radius:6px;padding:6px 8px;line-height:1.4}`;
   document.head.appendChild(css);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) kiem() });
   window.addEventListener("focus", () => kiem());
-  (async () => {                                                     // mở trang: dùng lại file lần trước nếu trình duyệt còn quyền
-    veUI(); if (!coFSA) return;
-    const h = await layHandle(); if (!h) return;
-    X.handle = h; X.ten = h.name;
-    try { if (await h.queryPermission({mode: "read"}) === "granted") { await theoDoi(); return } } catch (e) {}
-    veUI();
+  (async () => {                                                     // mở trang: nạp lại danh sách file, mở sẵn tab Tổng quan
+    if (coFSA) {
+      X.ds = ((await layDS()) || []).map(x => ({...x, dl: null, loi: null, mod: 0}));
+      if (!X.ds.length) { const h = await layCu(); if (h) { X.ds = [{key: "xl:" + Date.now().toString(36), handle: h, ten: h.name, ten_da: h.name.replace(/\.xlsx?m?$/i, "")}]; luuDS() } }
+    }
+    veDuAn(); veUI();
+    const b = document.querySelector('nav button[data-t="bc"]'); if (b) b.click();
   })();
 })();
