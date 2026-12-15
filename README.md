@@ -44,6 +44,32 @@ _DUNG_CHUNG\      hồ sơ dùng cho nhiều dự án (HĐ nguyên tắc NCC, b�
 ```
 HSTT được duyệt và ghi sổ thành công ⇒ engine tự chép bản gốc vào `…\HSTT\Dxx_YYYYMMDD\` của đúng CĐT / đối tác.
 
+## Nguồn số liệu: file Excel BCTC trên máy (không cần engine)
+
+Cụm báo cáo **Tổng quan · Hợp đồng · Bill thanh toán · BC Tài chính · Đối tác** giữ nguyên. Ngoài engine, trang có thể lấy số trực tiếp từ file BCTC Excel (VĐ4: `CCM_VD4_BAO_CAO_TAI_CHINH.xlsx`). Tên sheet được phép có tiền tố như `B3.Data-Thanh toán` hay `B1. BCTC`.
+
+- Ở góc dưới menu trái, bấm **📂 File BCTC Excel** và chọn file một lần. Lần sau mở trang, trình duyệt dùng lại file đó; nếu trình duyệt hỏi quyền thì bấm **↻ Mở lại file**.
+- Cứ 5 giây, và mỗi khi quay lại tab, trang kiểm ngày sửa của file. Anh **Lưu (Ctrl+S) trong Excel** là các tab tự vẽ lại.
+- Đang dùng file thì số lấy từ file; bấm **✕** để quay về engine.
+- File được đọc ngay trong trình duyệt (SheetJS), **không gửi lên mạng**. Trang chỉ đọc giá trị Excel đã tính.
+- Tự cập nhật cần **Chrome hoặc Edge**. Trình duyệt khác phải chọn lại file sau mỗi lần lưu.
+
+Sheet trang đọc và tab dùng sheet đó:
+
+| Sheet | Dùng cho |
+|---|---|
+| BC_TongQuan_In | Các chỉ số CVR (thay R1_CVR) |
+| R_NS | Ngân sách theo mã NS (thay R2) — tự dò mã NS ở A. BCTC |
+| HD_DoiTac | Danh mục hợp đồng — **anh nhập** |
+| TT_CDT | Thanh toán với CĐT theo đợt — **anh nhập** |
+| Data-Thanh toán (cột Y Mã HĐ) | Bill đối tác |
+| DongTien | Dòng tiền (thay R5) — tháng tự sinh theo thời gian HĐ |
+| Kiem_Tra | Phép kiểm (thay 90_Check) |
+| A. BCTC | Đơn vị dự kiến, lãi lỗ theo hạng mục (thay R7) |
+| Data | Danh sách đối tác |
+
+Mã nguồn: `docs/nguon_excel.js`.
+
 ## An toàn ghi sổ
 Backup trước · Excel COM `DispatchEx` (không đụng Excel đang mở) · chép dòng mẫu giữ công thức · tính lại và **tự kiểm lũy kế = HSTT (≤ 10 đ)** · lệch ⇒ **không lưu**, file giữ nguyên · kiểm lại ngay trước khi ghi · hồ sơ đã ghi sổ không ghi lần 2.
 
