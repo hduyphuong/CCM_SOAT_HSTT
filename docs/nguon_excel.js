@@ -51,7 +51,8 @@
 
   // ── workbook BCTC → DL (đúng cấu trúc /du-lieu của engine) ──
   function dung(wb, ten_file, mod) {
-    const S = n => { const w = wb.Sheets[n]; if (!w) throw new Error(`File thiếu sheet "${n}" — dùng file BCTC bản v4 trở lên (có HD_DoiTac, TT_CDT, R_NS, DongTien, Kiem_Tra).`); return w };
+    const chuan = n => String(n).replace(/^[A-Z]{0,2}\d{0,2}\.\s*/i, "").trim().toLowerCase();   // "B1. BCTC" ≡ "A. BCTC", "B3.Data-Thanh toán" ≡ "Data-Thanh toán"
+    const S = n => { const k = wb.SheetNames.find(x => x === n) || wb.SheetNames.find(x => chuan(x) === chuan(n)), w = k && wb.Sheets[k]; if (!w) throw new Error(`File thiếu sheet "${n}" — dùng file BCTC bản v4 trở lên (có HD_DoiTac, TT_CDT, R_NS, DongTien, Kiem_Tra).`); return w };
     const In = S("BC_TongQuan_In"), NS = S("R_NS"), HD = S("HD_DoiTac"), TC = S("TT_CDT"), DT = S("DongTien"), KT = S("Kiem_Tra"), AB = S("A. BCTC"), DA = S("Data"), TT = S("Data-Thanh toán");
     const v = (ws, a) => ws[a] ? ws[a].v : undefined;
     // R1 / CVR
@@ -115,8 +116,10 @@
         pct: h.gia_tri ? lk[b.ma_hd] / h.gia_tri : null, qua_app: false, tinh_trang: b.con_no > 0.5 ? (h.ben === "CĐT" ? "Chưa ghi ngày trả" : "Còn phải trả") : "Đã trả"};
     });
     // Ngân sách theo mã NS (R_NS) + đơn vị từ A. BCTC
+    const dongD = (t, tu = 1) => { for (let r = tu; r <= 3000; r++) if (tx(v(AB, "D" + r)).toUpperCase() === t) return r; return 0 };
+    const rCP = dongD("CHI PHÍ") || 24, rLN = dongD("LỢI NHUẬN", rCP) || 104;       // dò vùng chi phí của A. BCTC — thêm/bớt dòng vẫn đúng
     const dvTheoMa = {}; let maHT = null;
-    for (let r = 25; r <= 103; r++) {
+    for (let r = rCP + 1; r < rLN; r++) {
       const c = tx(v(AB, "C" + r)); if (c) { maHT = c; continue }
       if (maHT && tx(v(AB, "J" + r))) (dvTheoMa[maHT] = dvTheoMa[maHT] || []).push({ma: tx(v(AB, "K" + r)), ten: tx(v(AB, "L" + r)), du_tru: so(v(AB, "M" + r))});
     }
@@ -133,7 +136,8 @@
     const tong_lai_lo = {"TỔNG DỰ ÁN": {dt_pb: A, ns: T, ln_kh: A - T, eac: cvr["10"].gia_tri, ln_dk: cvr["11"].gia_tri}};
     // Lãi lỗ theo hạng mục (A. BCTC bảng phân bổ, dòng 110–119)
     const goi = [];
-    for (let r = 110; r <= 130; r++) {
+    let rHM = 0; for (let r = rLN; r <= rLN + 200; r++) if (tx(v(AB, "C" + r)) === "Mã HM") { rHM = r; break }
+    for (let r = rHM + 1; rHM && r <= rHM + 60; r++) {
       const t = tx(v(AB, "D" + r)); if (!t || /^T[ỔO]NG/i.test(t)) { if (goi.length) break; continue }
       goi.push({"Mã gói": "HM " + tx(v(AB, "C" + r)), "Tên gói thầu": t, "Doanh thu phân bổ": soN(v(AB, "E" + r)), "EAC": soN(v(AB, "J" + r)),
         "LN dự kiến": soN(v(AB, "K" + r)), "% LN dự kiến": soN(v(AB, "L" + r)), "LN dự kiến − kế hoạch": null});
@@ -169,7 +173,7 @@
   };
   chan = function (d) {                                              // eslint-disable-line no-global-assign
     if (!d || d._nguon !== "excel") return chan_engine(d);
-    return `<p class="note src">Nguồn: file Excel trên máy anh <b>${esc(d._file)}</b> (sheet BC_TongQuan_In · R_NS · HD_DoiTac · TT_CDT · DongTien · Kiem_Tra · Data-Thanh toán)
+    return `<p class="note src">Nguồn: file Excel trên máy anh <b>${esc(d._file)}</b> (sheet BC_TongQuan_In · R_NS · HD_DoiTac · TT_CDT · DongTien · Kiem_Tra · Data-Thanh toán — chấp nhận tên có tiền tố như "B3.")
       · cut-off ${dd(d.du_an.moc)} · file lưu lúc ${esc(d.cap_nhat)}. Trang chỉ đọc, không gửi file lên mạng — muốn sửa số thì sửa trong Excel rồi Lưu, trang tự cập nhật.
       Nhãn R1/R2/R5/R7/90_Check trên trang tương ứng: BC_TongQuan_In / R_NS / DongTien / A. BCTC (phân bổ hạng mục) / Kiem_Tra.</p>`;
   };
