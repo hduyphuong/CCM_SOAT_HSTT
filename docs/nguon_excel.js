@@ -196,6 +196,10 @@
       X.ds.forEach(f => { const o = document.createElement("option"); o.value = f.key; o.textContent = f.ten_da || f.ten; g.appendChild(o) });
       sel.appendChild(g);
     }
+    if (!sel.options.length) {                                      // chưa có dự án nào ⇒ nhắc cách thêm
+      const o = document.createElement("option"); o.value = ""; o.disabled = true; o.selected = true; o.dataset.xl = "1";
+      o.textContent = "— Chưa có dự án: bấm ＋ Thêm file BCTC Excel (góc dưới menu trái) —"; sel.appendChild(o);
+    }
     if (giu && [...sel.options].some(o => o.value === giu)) sel.value = giu;
     if (obs) obs.observe(sel, {childList: true});                    // tự sửa danh sách ⇒ không tự kích lại chính mình
   }
